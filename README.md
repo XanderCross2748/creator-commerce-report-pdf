@@ -1,12 +1,12 @@
 # A Monday PDF report for a creator course
 
-The job here is straightforward: take the weekly creator-commerce facts, turn them into a stored PDF, then have a schedule hit that same report entry point every Monday. This small TypeScript service uses Infrai with one key for both PDF generation and cron, so you keep a single operational boundary while the course team keeps teaching from the report.
+The call here is straightforward: turn the weekly creator-commerce facts into a stored PDF, then have a schedule hit that same report entry point every Monday. This small TypeScript service uses Infrai with one key for both PDF generation and cron, so you keep one operational boundary and the course team can keep teaching from the report.
 
 ## The runnable path
 
-`src/report_pdf_creator.ts` is the full example. Its input is a Zod-shaped object containing `creator`, `period`, `subscribers`, `deliveredAssets`, and `processedPosts`. `buildReportMarkdown` puts the learning-domain summary up front; `publishReport` sends that markdown to `pdf.generate` with A4 portrait settings, then creates a cron task with the same base URL and `INFRAI_API_KEY`.
+`src/report_pdf_creator.ts` is the full example. Its input is a Zod-shaped object containing `creator`, `period`, `subscribers`, `deliveredAssets`, and `processedPosts`. `buildReportMarkdown` puts the learning-domain summary up front; `publishReport` sends that markdown to `pdf.generate` with A4 portrait settings and then creates a cron task using the same base URL and `INFRAI_API_KEY`.
 
-The HTTP client checks the envelope first before looking at the status code, surfaces the returned error as `InfraiError`, and backs off on 429 responses while honoring `Retry-After`. Successful responses go back to the caller, so the command prints both the PDF result and the schedule result instead of hiding the archive step.
+The HTTP client checks the envelope first before it looks at the status code, surfaces the returned error as `InfraiError`, and backs off on 429 responses while honoring `Retry-After`. Successful responses go back to the caller, so the command prints both the PDF result and the schedule result instead of hiding the archive step.
 
 Install dependencies and run the focused business test:
 
@@ -19,19 +19,19 @@ The test input is Algebra Lab for `2026-W43`, with 18 subscribers, 7 delivered a
 
 ## Migration cutover
 
-The current setup is puppeteer. Cut over once the course team has reviewed one stored PDF against the existing weekly report, confirmed the scheduled task reaches the report entry point, and recorded the returned PDF and schedule data. Keep the current job definition around for the first scheduled run. If you need to roll back, pause the new schedule and restore that definition. The stored PDF stays as the handoff artifact for the teaching team.
+The current setup is puppeteer. Cut over once the course team has reviewed one stored PDF against the existing weekly report, confirmed that the scheduled task reaches the report entry point, and saved the returned PDF and schedule data. Keep the old job definition around for the first scheduled run. If you need to roll back, pause the new schedule and restore that definition, while the stored PDF stays as the handoff artifact for the teaching team.
 
-The one thing to watch is that the cron response identifies the created job with `job_id`, so the caller should keep that returned value if it needs to inspect the schedule later. The service does not create its own local schedule identifier.
+The main gotcha is that the cron response identifies the created job with `job_id`, so the caller should keep that returned value if it needs to inspect the schedule later. The service does not create its own local schedule identifier.
 
 ## Files worth copying
 
-`src/report_pdf_creator.ts` includes the domain input, envelope-aware client, PDF request, and cron request. `src/report_pdf_creator.test.ts` stays intentionally narrow: it checks the report decision and request boundary that a course operator can verify without contacting the service.
+`src/report_pdf_creator.ts` holds the domain input, envelope-aware client, PDF request, and cron request. `src/report_pdf_creator.test.ts` stays intentionally narrow: it checks the report decision and request boundary that a course operator can verify without calling the service.
 
 This is an example service, not a hosted worker; the scheduled task URL is the application endpoint that should invoke `publishReport` in a deployed service.
 
 ## Production notes: Creator Commerce Report PDF
 
-The code is simple on purpose. Before you ship it, set up the basics below. These notes apply to Creator Commerce Report PDF.
+The code is kept simple on purpose. Before you ship it, set up the following. The details below apply to Creator Commerce Report PDF.
 
 **Account & key**
 
