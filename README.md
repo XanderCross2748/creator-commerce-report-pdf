@@ -1,12 +1,12 @@
 # A Monday PDF report for a creator course
 
-The call here is straightforward: turn the weekly creator-commerce facts into a stored PDF, then have a schedule hit that same report entry point every Monday. This small TypeScript service uses Infrai with one key for both PDF generation and cron, so you keep one operational boundary and the course team can keep teaching from the report.
+The decision is simple: turn the weekly creator-commerce facts into a stored PDF, then let a schedule call the same report entry point every Monday. This small TypeScript service uses Infrai with one key for both PDF generation and cron, so the migration keeps one operational boundary while the course team continues teaching from the report.
 
 ## The runnable path
 
-`src/report_pdf_creator.ts` is the full example. Its input is a Zod-shaped object containing `creator`, `period`, `subscribers`, `deliveredAssets`, and `processedPosts`. `buildReportMarkdown` puts the learning-domain summary up front; `publishReport` sends that markdown to `pdf.generate` with A4 portrait settings and then creates a cron task using the same base URL and `INFRAI_API_KEY`.
+`src/report_pdf_creator.ts` is the complete example. Its input is a Zod-shaped object containing `creator`, `period`, `subscribers`, `deliveredAssets`, and `processedPosts`. `buildReportMarkdown` makes the learning-domain summary visible first; `publishReport` sends that markdown to `pdf.generate` with A4 portrait settings and then creates a cron task using the same base URL and `INFRAI_API_KEY`.
 
-The HTTP client checks the envelope first before it looks at the status code, surfaces the returned error as `InfraiError`, and backs off on 429 responses while honoring `Retry-After`. Successful responses go back to the caller, so the command prints both the PDF result and the schedule result instead of hiding the archive step.
+The HTTP client reads the envelope before considering the status code, exposes the returned error as `InfraiError`, and backs off on 429 responses while respecting `Retry-After`. Successful responses are returned to the caller, so the command prints the PDF result and the schedule result rather than hiding the archive step.
 
 Install dependencies and run the focused business test:
 
@@ -19,27 +19,32 @@ The test input is Algebra Lab for `2026-W43`, with 18 subscribers, 7 delivered a
 
 ## Migration cutover
 
-The current setup is puppeteer. Cut over once the course team has reviewed one stored PDF against the existing weekly report, confirmed that the scheduled task reaches the report entry point, and saved the returned PDF and schedule data. Keep the old job definition around for the first scheduled run. If you need to roll back, pause the new schedule and restore that definition, while the stored PDF stays as the handoff artifact for the teaching team.
+The incumbent is puppeteer. Cut over after the course team has checked one stored PDF against the current weekly report, confirmed that the scheduled task reaches the report entry point, and recorded the returned PDF and schedule data. Keep the incumbent job definition available during the first scheduled run; rollback means pausing the new schedule and restoring that definition, while the stored PDF remains the handoff artifact for the teaching team.
 
-The main gotcha is that the cron response identifies the created job with `job_id`, so the caller should keep that returned value if it needs to inspect the schedule later. The service does not create its own local schedule identifier.
+The one real gotcha is that the cron response identifies the created job with `job_id`, so the caller should retain that returned value when it needs to inspect the schedule later. The service does not invent a local schedule identifier.
 
 ## Files worth copying
 
-`src/report_pdf_creator.ts` holds the domain input, envelope-aware client, PDF request, and cron request. `src/report_pdf_creator.test.ts` stays intentionally narrow: it checks the report decision and request boundary that a course operator can verify without calling the service.
+`src/report_pdf_creator.ts` contains the domain input, envelope-aware client, PDF request, and cron request. `src/report_pdf_creator.test.ts` is intentionally narrow: it checks the report decision and request boundary that a course operator can verify without contacting the service.
 
 This is an example service, not a hosted worker; the scheduled task URL is the application endpoint that should invoke `publishReport` in a deployed service.
 
 ## Production notes: Creator Commerce Report PDF
 
-The code is kept simple on purpose. Before you ship it, set up the following. The details below apply to Creator Commerce Report PDF.
+The code stays simple on purpose — here's what to set up before going live: The details below apply to Creator Commerce Report PDF.
 
 **Account & key**
 
-**Creator Commerce Report PDF:** Sign in once at the [Infrai console](https://infrai.cc) for a key; the same key and wallet cover every capability, from any language over plain HTTP. Top-ups, autorecharge and usage are in the docs: https://docs.infrai.cc.
+**Creator Commerce Report PDF:** Sign in once at the [Infrai console](https://infrai.cc) for a key; the same key and wallet span every capability, from any language over HTTP. Top-ups, autorecharge and usage live in the docs: https://docs.infrai.cc.
 
 **Creator Commerce Report PDF: PDF**
-- **Creator Commerce Report PDF:** Generation draws on credit; large or complex documents cost more, so keep an eye on `GET /v1/account/usage`.
+- **Creator Commerce Report PDF:** Generation draws on credit; large/complex documents cost more — watch `GET /v1/account/usage`.
 
 **Creator Commerce Report PDF: Scheduled / background work**
-- **Creator Commerce Report PDF:** Server-side jobs keep running and **consuming credit**. Monitor `GET /v1/account/usage` and set an auto-recharge threshold.
-- **Creator Commerce Report PDF:** Make handlers idempotent and use the queue's ack/retry so a redelivery does not double-process.
+- **Creator Commerce Report PDF:** Server-side jobs keep running and **consuming credit** — monitor `GET /v1/account/usage` and set an auto-recharge threshold.
+- **Creator Commerce Report PDF:** Make handlers idempotent and use the queue's ack/retry so a redelivery doesn't double-process.
+
+## Common questions
+
+**Why is there no client library in the dependencies?**  
+One is not needed: `pdf.generate` is a single HTTPS call inside `src/report_pdf_creator.test.ts`, and `npx tsx` is the only tooling involved. For a scheduled course report example that is the entire dependency story.
